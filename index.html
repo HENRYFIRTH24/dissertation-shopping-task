@@ -299,15 +299,24 @@ const gradeFromScore = score => {
 };
 const minBudget = +(CONFIG.budgetTarget - CONFIG.budgetTolerance).toFixed(2);
 const maxBudget = +(CONFIG.budgetTarget + CONFIG.budgetTolerance).toFixed(2);
+const unrestrictedBasketMin = 20.00;
 const secondBasketMin = 19.00;
 const secondBasketMax = 21.00;
 const budgetMoney = n => "£" + n.toFixed(0);
 const inRange = t => t >= minBudget - 1e-9 && t <= maxBudget + 1e-9;
 const inRangeForStage = (t, stage = S.stage) => {
-  const {min, max} = stage === 1 ? { min: secondBasketMin, max: secondBasketMax } : { min: -Infinity, max: Infinity };
+  const {min, max} = stage === 1
+    ? { min: secondBasketMin, max: secondBasketMax }
+    : stage === 0
+      ? { min: unrestrictedBasketMin, max: Infinity }
+      : { min: -Infinity, max: Infinity };
   return t >= min - 1e-9 && t <= max + 1e-9;
 };
-const currentBudget = (stage = S.stage) => stage === 1 ? { min: secondBasketMin, max: secondBasketMax } : { min: 0, max: Infinity };
+const currentBudget = (stage = S.stage) => stage === 1
+  ? { min: secondBasketMin, max: secondBasketMax }
+  : stage === 0
+    ? { min: unrestrictedBasketMin, max: Infinity }
+    : { min: 0, max: Infinity };
 const params = new URLSearchParams(location.search);
 const generateParticipantId = () => {
   const key = "shoptask_pid_counter";
@@ -378,7 +387,7 @@ function renderAll() {
   $("step").textContent = S.stage >= 2 ? "Study complete" : `Task ${S.stage + 1} of 2`;
   $("instructions").textContent =
     S.stage === 0
-      ? "Task 1: choose the foods you would normally buy for 5 days in Store A."
+      ? "Task 1: choose the foods you would normally buy for 5 days in Store A. Spend at least £20."
       : S.stage === 1
         ? "Task 2: choose the foods you would normally buy for 5 days in Store B. Spend between £19-£21."
         : "Thank you. You have completed both shopping tasks.";
@@ -427,10 +436,12 @@ function renderBasket() {
   let msg, cls;
   if (S.stage >= 2) { msg = "Both tasks are complete. Please continue to the questionnaire."; cls = "ok"; }
   else if (!its.length) {
-    msg = S.stage === 1 ? "Choose the foods you would normally buy for 5 days. Spend between £19-£21." : "Add the foods you would normally buy for 5 days.";
+    msg = S.stage === 1
+      ? "Choose the foods you would normally buy for 5 days. Spend between £19-£21."
+      : "Choose the foods you would normally buy for 5 days. Spend at least £20.";
     cls = "warn";
   }
-  else if (S.stage === 1 && CONFIG.enforceBudget && !inRangeForStage(total, S.stage)) {
+  else if (CONFIG.enforceBudget && !inRangeForStage(total, S.stage)) {
     if (total < budget.min) { msg = `You are ${money(budget.min-total)} below the minimum spend of ${budgetMoney(budget.min)}.`; cls = "warn"; }
     else { msg = `You are ${money(total-budget.max)} over the maximum spend of ${budgetMoney(budget.max)}. Please remove something.`; cls = "bad"; }
   }
@@ -441,7 +452,7 @@ function renderBasket() {
   $("pidBox").classList.toggle("hidden", S.stage >= 2);
   $("finishBox").classList.toggle("hidden", S.stage < 2);
   $("pid").disabled = S.stage > 0;
-  $("submitBtn").disabled = S.stage >= 2 || !its.length || !$("pid").value.trim() || (S.stage === 1 && CONFIG.enforceBudget && !inRangeForStage(total, S.stage));
+  $("submitBtn").disabled = S.stage >= 2 || !its.length || !$("pid").value.trim() || (CONFIG.enforceBudget && !inRangeForStage(total, S.stage));
 }
 
 /* ============================================================
