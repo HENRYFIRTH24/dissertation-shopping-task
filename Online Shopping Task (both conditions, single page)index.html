@@ -38,7 +38,7 @@
 <div class="banner hidden" id="banner"></div><div class="tabs" id="tabs"></div><div class="grid" id="products"></div>
 </section>
 <aside class="card basket"><div class="step" id="step"></div><h2>Your basket <span class="badge" id="condBadge"></span></h2><ul id="basketList"></ul><div class="total" id="total">£0.00</div><div class="status warn" id="status"></div>
-<div id="pidBox"><label for="pid">Your participant ID (copy this for the JISC survey)</label><input type="text" id="pid" placeholder="e.g. P017" autocomplete="off" style="font-size:1.05rem;font-weight:600;min-height:42px;"><button type="button" class="btn secondary" id="copyPidBtn" style="margin-top:8px;width:100%;">Copy participant ID</button></div>
+<div id="pidBox"><label for="pid">Your participant ID (copy this for the JISC survey)</label><input type="text" id="pid" placeholder="e.g. P017" autocomplete="off" readonly style="font-size:1.05rem;font-weight:600;min-height:42px;"><button type="button" class="btn secondary" id="copyPidBtn" style="margin-top:8px;width:100%;">Copy participant ID</button></div>
 <button class="btn" id="submitBtn" disabled>Submit basket</button><div id="finishBox" class="hidden"><button class="btn secondary" id="downloadBtn">Download my responses (CSV)</button><div style="font-size:.9rem;margin:8px 0 10px;color:var(--muted);">Copy your participant ID before continuing to the questionnaire.</div><a class="btn" id="questionnaireLink" href="#">Continue to the questionnaire</a></div><div class="saved" id="saveInd"></div>
 </aside></main>
 <script>
