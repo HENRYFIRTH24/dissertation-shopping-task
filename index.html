@@ -110,7 +110,7 @@
 
     <div id="pidBox">
       <label for="pid">Your participant ID (copy this for the JISC survey)</label>
-      <input type="text" id="pid" placeholder="e.g. P017" autocomplete="off" readonly style="font-size:1.05rem; font-weight:600; min-height:42px;">
+      <input type="text" id="pid" placeholder="e.g. P017" autocomplete="off" style="font-size:1.05rem; font-weight:600; min-height:42px;">
     </div>
 
     <button class="btn" id="submitBtn" disabled>Submit basket</button>
@@ -318,38 +318,12 @@ const currentBudget = (stage = S.stage) => stage === 1
     ? { min: unrestrictedBasketMin, max: Infinity }
     : { min: 0, max: Infinity };
 const params = new URLSearchParams(location.search);
-const generateParticipantId = () => new Promise((resolve, reject) => {
-  const suffix = Array.from(crypto.getRandomValues(new Uint8Array(8)), byte => byte.toString(16).padStart(2, "0")).join("");
-  const callbackName = `participantId_${suffix}`;
-  const script = document.createElement("script");
-  let timeout;
-  const cleanup = () => {
-    clearTimeout(timeout);
-    delete window[callbackName];
-    script.remove();
-  };
-  window[callbackName] = result => {
-    cleanup();
-    if (result && /^P\d{3,}$/.test(result.pid || "")) resolve(result.pid);
-    else reject(new Error(result && result.error ? result.error : "The ID service returned an invalid response."));
-  };
-  script.onerror = () => {
-    cleanup();
-    reject(new Error("Could not reach the participant ID service."));
-  };
-  script.onload = () => {
-    if (window[callbackName]) {
-      cleanup();
-      reject(new Error("The participant ID service returned no ID."));
-    }
-  };
-  script.src = `${CONFIG.saveUrl}?action=nextPid&callback=${encodeURIComponent(callbackName)}`;
-  timeout = setTimeout(() => {
-    cleanup();
-    reject(new Error("The participant ID service timed out."));
-  }, 15000);
-  document.head.appendChild(script);
-});
+const generateParticipantId = () => {
+  const key = "shoptask_pid_counter";
+  const next = (Number(localStorage.getItem(key) || "0") + 1);
+  localStorage.setItem(key, String(next));
+  return `P${String(next).padStart(3, "0")}`;
+};
 
 const ord = (params.get("order") || "").toUpperCase();
 const ORDER = ["unrestricted","restricted"];
@@ -532,20 +506,15 @@ function downloadCSV() {
   URL.revokeObjectURL(a.href);
 }
 
-async function init() {
+function init() {
   const urlPid = params.get("pid");
   if (urlPid) {
     const saved = (() => { try { return JSON.parse(localStorage.getItem(lsKey(urlPid))); } catch(e) { return null; } })();
     if (saved) S = saved;
     S.pid = urlPid; $("pid").value = urlPid; $("pidBox").classList.add("hidden");
   } else {
-    try {
-      S.pid = await generateParticipantId();
-      $("pid").value = S.pid;
-    } catch (error) {
-      indicator("Could not generate a participant ID. Check your connection and reload.", true);
-      return;
-    }
+    S.pid = generateParticipantId();
+    $("pid").value = S.pid;
   }
   if (S.stage === 1 && S.baskets.unrestricted && !S.baskets.restricted) {
     S.baskets.restricted = { ...(S.baskets.unrestricted || {}) };
