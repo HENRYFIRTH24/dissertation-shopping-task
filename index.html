@@ -110,7 +110,7 @@
 
     <div id="pidBox">
       <label for="pid">Your participant ID (copy this for the JISC survey)</label>
-      <input type="text" id="pid" placeholder="e.g. P017" autocomplete="off" style="font-size:1.05rem; font-weight:600; min-height:42px;">
+      <input type="text" id="pid" placeholder="Assigning…" autocomplete="off" readonly style="font-size:1.05rem; font-weight:600; min-height:42px;">
     </div>
 
     <button class="btn" id="submitBtn" disabled>Submit basket</button>
@@ -318,12 +318,46 @@ const currentBudget = (stage = S.stage) => stage === 1
     ? { min: unrestrictedBasketMin, max: Infinity }
     : { min: 0, max: Infinity };
 const params = new URLSearchParams(location.search);
-const generateParticipantId = () => {
-  const key = "shoptask_pid_counter";
-  const next = (Number(localStorage.getItem(key) || "0") + 1);
-  localStorage.setItem(key, String(next));
-  return `P${String(next).padStart(3, "0")}`;
-};
+function requestParticipantId() {
+  return new Promise((resolve, reject) => {
+    if (!CONFIG.saveUrl) {
+      reject(new Error("Participant ID service is not configured."));
+      return;
+    }
+
+    const callbackName = `__shoptaskPidCallback_${Date.now()}_${Math.floor(Math.random() * 1000000)}`;
+    const script = document.createElement("script");
+    const cleanup = () => {
+      clearTimeout(timeout);
+      script.remove();
+      delete window[callbackName];
+    };
+    const timeout = setTimeout(() => {
+      cleanup();
+      reject(new Error("Participant ID service timed out."));
+    }, 15000);
+
+    window[callbackName] = response => {
+      cleanup();
+      if (!response || !response.ok || !/^P\d{3,}$/.test(response.pid || "")) {
+        reject(new Error("Participant ID service returned an invalid response."));
+        return;
+      }
+      resolve(response.pid);
+    };
+
+    script.onerror = () => {
+      cleanup();
+      reject(new Error("Participant ID service could not be reached."));
+    };
+    const url = new URL(CONFIG.saveUrl);
+    url.searchParams.set("action", "allocatePid");
+    url.searchParams.set("callback", callbackName);
+    url.searchParams.set("_", String(Date.now()));
+    script.src = url.toString();
+    document.head.appendChild(script);
+  });
+}
 
 const ord = (params.get("order") || "").toUpperCase();
 const ORDER = ["unrestricted","restricted"];
@@ -373,7 +407,7 @@ async function sendToSheet(row) {
 let timer = null;
 function queueSave() {
   persist();
-  if (!S.pid) { indicator("Enter your participant ID so your basket is saved"); return; }
+  if (!S.pid) { indicator("Waiting for your participant ID"); return; }
   indicator("Progress saved on this device");
 }
 
@@ -506,29 +540,26 @@ function downloadCSV() {
   URL.revokeObjectURL(a.href);
 }
 
-function init() {
+async function init() {
   const urlPid = params.get("pid");
   if (urlPid) {
     const saved = (() => { try { return JSON.parse(localStorage.getItem(lsKey(urlPid))); } catch(e) { return null; } })();
     if (saved) S = saved;
     S.pid = urlPid; $("pid").value = urlPid; $("pidBox").classList.add("hidden");
   } else {
-    S.pid = generateParticipantId();
-    $("pid").value = S.pid;
+    $("submitBtn").disabled = true;
+    indicator("Assigning your participant ID…");
+    try {
+      S.pid = await requestParticipantId();
+      $("pid").value = S.pid;
+    } catch (error) {
+      indicator("Could not assign a participant ID. Refresh to try again.", true);
+      return;
+    }
   }
   if (S.stage === 1 && S.baskets.unrestricted && !S.baskets.restricted) {
     S.baskets.restricted = { ...(S.baskets.unrestricted || {}) };
   }
-  $("pid").addEventListener("input", () => {
-    const v = $("pid").value.trim();
-    if (v && v !== S.pid) {
-      let saved = null; try { saved = JSON.parse(localStorage.getItem(lsKey(v))); } catch(e) {}
-      if (saved) { S = saved; renderAll(); }
-      else S.pid = v;
-      if (S.stage === 2) setupFinish();
-    }
-    S.pid = v; renderBasket(); queueSave();
-  });
   $("submitBtn").onclick = submitBasket;
   $("copyPidBtn").onclick = async () => {
     try {
