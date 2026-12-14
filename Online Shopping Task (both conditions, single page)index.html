@@ -57,7 +57,7 @@ const unrestrictedBasketMin=20, secondBasketMin=19, secondBasketMax=21, budgetMo
 const inRangeForStage=(t,stage=S.stage)=>stage===1?t>=secondBasketMin-1e-9&&t<=secondBasketMax+1e-9:stage===0?t>=unrestrictedBasketMin-1e-9:true;
 const currentBudget=(stage=S.stage)=>stage===1?{min:secondBasketMin,max:secondBasketMax}:stage===0?{min:unrestrictedBasketMin,max:Infinity}:{min:0,max:Infinity};
 const params=new URLSearchParams(location.search);
-const generateParticipantId=()=>{const key="shoptask_pid_counter",next=Number(localStorage.getItem(key)||"0")+1;localStorage.setItem(key,String(next));return `P${String(next).padStart(3,"0")}`};
+const generateParticipantId=()=>`P${Array.from(crypto.getRandomValues(new Uint8Array(12)),b=>b.toString(16).padStart(2,"0")).join("").toUpperCase()}`;
 const ORDER=["unrestricted","restricted"];
 let S={pid:"",stage:0,baskets:{},startedAt:{},results:{}},activeCat=null;
 const cond=()=>ORDER[Math.min(S.stage,1)],available=c=>PRODUCTS.filter(p=>!(c==="restricted"&&p.restricted)),basketOf=c=>S.baskets[c]||(S.baskets[c]={});

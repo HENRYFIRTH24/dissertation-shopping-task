@@ -319,10 +319,8 @@ const currentBudget = (stage = S.stage) => stage === 1
     : { min: 0, max: Infinity };
 const params = new URLSearchParams(location.search);
 const generateParticipantId = () => {
-  const key = "shoptask_pid_counter";
-  const next = (Number(localStorage.getItem(key) || "0") + 1);
-  localStorage.setItem(key, String(next));
-  return `P${String(next).padStart(3, "0")}`;
+  const bytes = crypto.getRandomValues(new Uint8Array(12));
+  return `P${Array.from(bytes, byte => byte.toString(16).padStart(2, "0")).join("").toUpperCase()}`;
 };
 
 const ord = (params.get("order") || "").toUpperCase();
